@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10182c">
+  <link rel="icon" type="image/svg+xml" href="/static/safeway-logo.svg">
+  <title>SafeWay · Supervision du bâtiment</title>
+  <link rel="stylesheet" href="/static/style.css?v=9">
+</head>
+<body class="supervision">
+<div id="app">
+  <header id="bar" data-status="normal">
+    <div class="brand" aria-label="SafeWay">
+      <img class="brand-mark" src="/static/safeway-logo.svg" alt="">
+      <span class="brand-name">SafeWay</span>
+    </div>
+    <div id="statusText" aria-live="polite">Supervision</div>
+    <span id="chipWs" class="chip connection-indicator">Connexion…</span>
+  </header>
+  <nav class="phone-nav" aria-label="Navigation principale">
+    <a href="/">Occupant</a>
+    <a href="/supervision" aria-current="page">Supervision</a>
+  </nav>
+
+  <main class="supervision-main">
+  <section class="supervision-intro">
+    <div>
+      <p class="eyebrow">DONNÉES DE DÉMONSTRATION</p>
+      <h1>Supervision</h1>
+      <p>État du bâtiment, itinéraire et assistance.</p>
+    </div>
+  </section>
+
+  <section class="metric-grid" aria-label="État du bâtiment">
+    <article class="metric-card">
+      <span>État du bâtiment</span>
+      <strong id="alarmMetric">Chargement…</strong>
+    </article>
+    <article class="metric-card">
+      <span>Zones dangereuses</span>
+      <strong id="hazardMetric">—</strong>
+    </article>
+    <article class="metric-card">
+      <span>Passages bloqués</span>
+      <strong id="blockedMetric">—</strong>
+    </article>
+    <article class="metric-card">
+      <span>Téléphone</span>
+      <strong id="networkMetric">—</strong>
+    </article>
+  </section>
+
+  <div class="supervision-grid">
+    <section class="box supervision-map">
+      <div class="box-heading">
+        <div>
+          <h2>Plan du bâtiment</h2>
+          <p>Itinéraire et position estimée de l’occupant</p>
+        </div>
+        <span id="routeTarget" class="chip">Aucun itinéraire</span>
+      </div>
+      <div class="plan-bg"><svg id="plan"></svg></div>
+      <div class="legend">
+        <span><i style="background:#dc4a5d"></i>zone dangereuse</span>
+        <span><i style="background:#f2b84b"></i>passage bloqué / sortie chargée</span>
+        <span><i style="background:#1877f2"></i>itinéraire</span>
+        <span><i style="background:#4d79d8"></i>occupant</span>
+      </div>
+      <div class="exit-loads" id="exitLoads" aria-label="Densité des sorties"></div>
+    </section>
+
+    <div class="supervision-side">
+      <section class="box">
+        <h2>Occupant suivi</h2>
+        <dl class="detail-list">
+          <div><dt>Position estimée</dt><dd id="occupantPosition">—</dd></div>
+          <div><dt>Fiabilité de la position</dt><dd id="occupantConfidence">—</dd></div>
+          <div><dt>Profil de mobilité</dt><dd id="occupantMobility">—</dd></div>
+          <div><dt>Connaissance du bâtiment</dt><dd id="occupantFamiliarity">—</dd></div>
+          <div><dt>Confirmation de sécurité</dt><dd id="occupantSafe">—</dd></div>
+        </dl>
+      </section>
+
+      <section id="assistanceCard" class="box assistance-card">
+        <h2>Besoin d’assistance</h2>
+        <p id="assistanceStatus" aria-live="polite">Aucune demande signalée.</p>
+        <small>Cette démonstration ne contacte pas de service de secours externe.</small>
+      </section>
+
+      <section class="box">
+        <h2>Incidents actifs</h2>
+        <ul id="incidentList" class="incident-list"></ul>
+      </section>
+    </div>
+  </div>
+
+  </main>
+</div>
+<script src="/static/common.js?v=2"></script>
+<script src="/static/supervision.js?v=2"></script>
+</body>
+</html>

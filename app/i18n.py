@@ -1,0 +1,68 @@
+"""Textes de l'interface (français / anglais). Les messages sont produits côté serveur
+afin que la langue fasse partie du contexte utilisateur (variable User)."""
+
+TEXTS = {
+    "fr": {
+        "floor0": "RDC", "floor": "Étage {n}",
+        "wing": "Aile {w}", "stair": "Escalier {w}", "refuge": "Zone refuge",
+        "exit": "Sortie {w}",
+        "walk": "Allez vers : {dest} ({m} m)",
+        "stairs_down": "Descendez : {stair}, jusqu’à {floor}",
+        "exit_step": "Sortez : {dest}",
+        "refuge_step": "Rejoignez la zone refuge ({floor})",
+        "hint_signs": "Suivez les panneaux verts « sortie de secours ».",
+        "generic": "Position incertaine : confirmez votre zone avant de vous déplacer. N’empruntez pas de passage enfumé ou bloqué. Demandez l’aide du personnel ou de la supervision.",
+        "generic_pmr": "Position incertaine. N’empruntez pas d’escalier ni de passage enfumé ou bloqué. Signalez votre position et demandez à la supervision un itinéraire vers un refuge accessible.",
+        "normal": "Bâtiment en fonctionnement normal.",
+        "alarm": "Alerte incendie : évacuez le bâtiment.",
+        "danger": "Danger détecté : {zones}. Itinéraire recalculé.",
+        "blocked": "Passage bloqué : {nodes}. Itinéraire recalculé.",
+        "saturated": "{exit} saturée : {alt} recommandée.",
+        "pmr": "Escaliers exclus. Rejoignez la zone refuge. Votre besoin d’assistance est signalé à la supervision.",
+        "uncertain": "Position incertaine : confirmez votre zone. Consignes générales affichées.",
+        "lowvis": "Visibilité réduite : guidage vocal et grands caractères activés.",
+        "offline": "Mode hors-ligne : dernière information connue il y a {s} s.",
+        "offline_route_missing": "Votre position est confirmée, mais aucun itinéraire hors-ligne ne correspond à cette zone. Ne vous déplacez pas vers un passage enfumé ou bloqué ; demandez un itinéraire actualisé au personnel ou à la supervision.",
+        "eco": "Batterie faible : affichage économe activé.",
+        "silent": "Mode silencieux : alerte par vibration et flash lumineux.",
+        "noroute": "Aucun passage sûr n’a été trouvé. Ne traversez pas les zones enfumées ou bloquées. Signalez votre position à la supervision et contactez les secours.",
+        "refuge_fallback": "Aucune sortie sûre n’est accessible. Rejoignez la zone refuge : {dest}. Signalez votre présence à la supervision.",
+        "safe": "Vous êtes en sécurité. Confirmez votre présence.",
+        "refuge_reached": "Vous êtes en zone refuge. Attendez les secours.",
+        "audio_alarm": "Alerte incendie. Évacuez le bâtiment.",
+    },
+    "en": {
+        "floor0": "Ground floor", "floor": "Floor {n}",
+        "wing": "Wing {w}", "stair": "Stairs {w}", "refuge": "Refuge area",
+        "exit": "Exit {w}",
+        "walk": "Go to: {dest} ({m} m)",
+        "stairs_down": "Go down: {stair}, to {floor}",
+        "exit_step": "Leave: {dest}",
+        "refuge_step": "Go to the refuge area ({floor})",
+        "hint_signs": "Follow the green “emergency exit” signs.",
+        "generic": "Your position is uncertain. Confirm your zone before moving. Do not enter smoky or blocked passages. Ask building staff or supervision for help.",
+        "generic_pmr": "Your position is uncertain. Do not use stairs or enter smoky or blocked passages. Report your location and ask supervision for a route to an accessible refuge.",
+        "normal": "Building operating normally.",
+        "alarm": "Fire alarm: evacuate the building.",
+        "danger": "Danger detected: {zones}. Route recalculated.",
+        "blocked": "Passage blocked: {nodes}. Route recalculated.",
+        "saturated": "{exit} is crowded: {alt} recommended.",
+        "pmr": "Stairs excluded. Go to the refuge area. Your assistance need is shown to building supervision.",
+        "uncertain": "Position uncertain: please confirm your zone. Generic guidance shown.",
+        "lowvis": "Low visibility: voice guidance and large text enabled.",
+        "offline": "Offline mode: last known information {s} s ago.",
+        "offline_route_missing": "Your position is confirmed, but no cached route matches this zone. Do not enter smoky or blocked passages; ask building staff or supervision for an updated route.",
+        "eco": "Low battery: power-saving display enabled.",
+        "silent": "Silent mode: alert by vibration and screen flash.",
+        "noroute": "No safe passage was found. Do not cross smoky or blocked areas. Report your location to building supervision and contact emergency services.",
+        "refuge_fallback": "No safe exit is reachable. Go to the refuge area: {dest}. Report your presence to building supervision.",
+        "safe": "You are safe. Please confirm your presence.",
+        "refuge_reached": "You are in the refuge area. Wait for rescuers.",
+        "audio_alarm": "Fire alarm. Evacuate the building.",
+    },
+}
+
+
+def t(lang: str, key: str, **kw) -> str:
+    table = TEXTS.get(lang, TEXTS["fr"])
+    return table[key].format(**kw)

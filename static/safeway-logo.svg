@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-labelledby="title">
+  <title id="title">SafeWay</title>
+  <defs>
+    <linearGradient id="safeWayGradient" x1="140" y1="170" x2="500" y2="470" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1767df"/>
+      <stop offset="1" stop-color="#08d5d0"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#safeWayGradient)" stroke-linecap="square">
+    <path d="M148 282a180 180 0 0 1 154-139M338 143a180 180 0 0 1 154 139" stroke-width="18"/>
+    <path d="M492 358a180 180 0 0 1-154 139M302 497a180 180 0 0 1-154-139" stroke-width="18"/>
+    <path d="M320 166c42 31 82 44 126 48 3 82-19 149-126 224-107-75-129-142-126-224 44-4 84-17 126-48Z" stroke-width="20"/>
+    <path d="M296 243a81 81 0 0 0-40 43M344 243a81 81 0 0 1 40 43M384 352a81 81 0 0 1-40 43M296 395a81 81 0 0 1-40-43" stroke-width="12"/>
+  </g>
+  <g fill="url(#safeWayGradient)">
+    <path d="m320 207 12 27h-24l12-27Z"/>
+    <path d="m320 433-12-27h24l-12 27Z"/>
+    <path d="m207 320 27-12v24l-27-12Z"/>
+    <path d="m433 320-27 12v-24l27 12Z"/>
+    <path d="m252 328 146-82-82 146v-52l-64-12Z"/>
+  </g>
+</svg>

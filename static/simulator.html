@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10182c">
+  <link rel="icon" type="image/svg+xml" href="/static/safeway-logo.svg">
+  <title>SafeWay · Laboratoire de simulation</title>
+  <link rel="stylesheet" href="/static/style.css?v=9">
+</head>
+<body class="sim">
+<header class="top">
+  <div class="brand">
+    <img class="brand-mark" src="/static/safeway-logo.svg" alt="">
+    <span>
+      <strong>SafeWay</strong>
+      <small>Outil de test indépendant</small>
+    </span>
+  </div>
+  <a class="open-app" href="/" target="_blank" rel="noopener">Ouvrir SafeWay occupant ↗</a>
+  <a class="open-app" href="/supervision" target="_blank" rel="noopener">Ouvrir SafeWay supervision ↗</a>
+  <span id="chipStatus" class="chip">–</span>
+  <span id="chipRoute" class="chip">Trajet simulé : –</span>
+  <span id="chipPhone" class="chip">–</span>
+  <span id="chipWs" class="chip">–</span>
+</header>
+<div class="grid">
+  <div>
+    <section class="box">
+      <h2>Bâtiment (vérité terrain)</h2>
+      <div class="plan-bg"><svg id="plan"></svg></div>
+      <div class="legend">
+        <span><i style="background:#c8102e"></i>zone enfumée</span>
+        <span><i style="background:#f2b705"></i>passage bloqué</span>
+        <span><i style="background:#1877f2"></i>sortie / itinéraire</span>
+        <span><i style="background:#1f5fbf"></i>occupant (point plein), position perçue (anneau)</span>
+      </div>
+    </section>
+  </div>
+  <div>
+    <section class="box">
+      <h2>Scénarios de démonstration</h2>
+      <div class="scn" id="scn"></div>
+    </section>
+    <section class="box" style="margin-top:16px">
+      <h2>Capteurs du bâtiment</h2>
+      <div id="ctlSensors"></div>
+    </section>
+    <section class="box" style="margin-top:16px">
+      <h2>Profil et appareil simulés</h2>
+      <p class="sim-note">Ces commandes servent uniquement à tester l’application occupant et la supervision.</p>
+      <p id="simNotice" class="sim-note" role="status" aria-live="polite" hidden></p>
+      <div id="ctlUser"></div>
+    </section>
+  </div>
+</div>
+<script src="/static/common.js?v=2"></script>
+<script src="/static/simulator.js?v=3"></script>
+</body>
+</html>

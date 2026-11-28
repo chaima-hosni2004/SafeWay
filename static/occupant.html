@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10182c">
+  <link rel="icon" type="image/svg+xml" href="/static/safeway-logo.svg">
+  <title>SafeWay · Guidage d’évacuation intelligent</title>
+  <link rel="stylesheet" href="/static/style.css?v=9">
+</head>
+<body class="occ">
+<main id="app">
+  <header id="bar" data-status="normal">
+    <div class="brand" aria-label="SafeWay">
+      <img class="brand-mark" src="/static/safeway-logo.svg" alt="">
+      <span class="brand-name">SafeWay</span>
+    </div>
+    <div id="statusText" aria-live="assertive"></div>
+    <button id="langBtn" type="button" aria-label="Changer de langue">FR | EN</button>
+  </header>
+  <nav class="phone-nav" aria-label="Navigation principale">
+    <a href="/" aria-current="page">Occupant</a>
+    <a href="/supervision">Supervision</a>
+  </nav>
+  <div id="banner" hidden role="status"></div>
+  <section id="where"></section>
+  <section id="direction" class="idle" aria-live="polite">
+    <svg id="dirIcon" viewBox="0 0 64 64" aria-hidden="true"></svg>
+    <div><div id="dirText"></div><div id="dirMeta"></div></div>
+  </section>
+  <section id="planWrap">
+    <div class="plan-caption">
+      <strong id="planTitle">Plan du bâtiment</strong>
+      <span id="routeMapHint" class="route-map-hint" hidden></span>
+    </div>
+    <svg id="plan"></svg>
+  </section>
+  <ol id="steps"></ol>
+  <details id="profile" class="panel profile-panel">
+    <summary id="profileTitle">Mon profil d’évacuation</summary>
+    <p id="profileHelp" class="profile-help">Ces informations permettent d’adapter les consignes à vos besoins.</p>
+    <label for="mobilitySelect" id="mobilityLabel">Mobilité</label>
+    <select id="mobilitySelect">
+      <option value="valide">Je peux utiliser les escaliers</option>
+      <option value="pmr">Je ne peux pas utiliser les escaliers</option>
+    </select>
+    <label class="check-row" for="familiarCheck">
+      <input id="familiarCheck" type="checkbox">
+      <span id="familiarLabel">Je connais ce bâtiment</span>
+    </label>
+  </details>
+  <section id="confirm" class="panel" hidden>
+    <label for="zoneSel" id="confirmLabel"></label>
+    <select id="zoneSel"></select>
+    <button class="btn" id="confirmBtn" type="button"></button>
+  </section>
+  <section id="safeWrap" class="panel" hidden>
+    <button class="btn green" id="safeBtn" type="button"></button>
+  </section>
+  <details id="why"><summary id="whySum"></summary><ul id="msgs"></ul></details>
+</main>
+<script src="/static/common.js?v=2"></script>
+<script src="/static/occupant.js?v=4"></script>
+</body>
+</html>
