@@ -1,13 +1,15 @@
 """Tests des règles ECA (mêmes cas que la section « Vérifier une adaptation » du cours)."""
-import sys, os, time
+import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 import pytest
 from fastapi.testclient import TestClient
-from app.bus import EventBus, topic_match
-from app.building import ADJ, EXITS, NODES
-from app.world import World, ContextManager
-from app.rules import evaluate, phone_view
+from app.infrastructure.event_bus import EventBus, topic_match
+from app.domain.building import ADJ, EXITS, NODES
+from app.domain.world import World
+from app.services.context_service import ContextManager
+from app.services.rule_engine import evaluate
+from app.services.phone_view_service import phone_view
 from app.main import app
 
 
@@ -117,6 +119,31 @@ def test_supervision_page_is_available():
     assert "SafeWay" in occupant.text and "SafeWay" in supervision.text
 
 
+def test_frontend_assets_are_served_from_layered_paths():
+    client = TestClient(app)
+    paths = (
+        "/static/css/style.css",
+        "/static/assets/safeway-logo.svg",
+        "/static/js/services/api.js",
+        "/static/js/components/plan.js",
+        "/static/js/pages/occupant.js",
+        "/static/js/pages/simulator.js",
+        "/static/js/pages/supervision.js",
+    )
+
+    for path in paths:
+        assert client.get(path).status_code == 200
+
+
+def test_websocket_sends_initial_state():
+    client = TestClient(app)
+    with client.websocket_connect("/ws") as websocket:
+        state = websocket.receive_json()
+
+    assert state["type"] == "state"
+    assert "truth" in state and "phone" in state
+
+
 def test_exit_saturation_hysteresis(env):
     w, _ = env
     run(env, "alarm/fire", {"active": True})
@@ -143,7 +170,6 @@ def test_t3_missing_value_beacons_down_is_explicit(env):
 
 
 def test_low_visibility_overrides_silent_mode(env):
-    w, _ = env
     run(env, "device/u1/silent", {"on": True})
     truth, _ = run(env, "sensors/smoke/C3", {"smoke": True, "temp": 80})
     assert truth["ui"]["contrast"] == "high" and truth["ui"]["audio"] is True
@@ -159,8 +185,15 @@ def test_battery_hysteresis(env):
     assert not w.eco
 
 
+def test_offline_rule_is_visible_before_any_cached_phone_state_exists(env):
+    truth, phone = run(env, "device/u1/network", {"up": False})
+
+    assert truth["ui"]["offline"] is True
+    assert phone["ui"]["offline"] is True
+    assert phone["stale"] is False
+
+
 def test_offline_phone_keeps_cached_plan_while_truth_changes(env):
-    w, _ = env
     run(env, "alarm/fire", {"active": True})
     _, phone0 = run(env, "sensors/counter/EXIT_A", {"load": 0.1})
     run(env, "device/u1/network", {"up": False})
@@ -188,7 +221,6 @@ def test_offline_phone_rejects_cached_route_from_another_confirmed_zone(env):
 
 
 def test_no_route_when_everything_blocked(env):
-    w, _ = env
     run(env, "alarm/fire", {"active": True})
     for n in ("SB3", "SC3", "B3"):
         truth, _ = run(env, f"sensors/door/{n}", {"blocked": True})
@@ -275,6 +307,247 @@ def test_simulator_does_not_move_when_no_safe_route_exists(sim_client):
     assert state["sim"]["status"] == "no_route"
     assert state["sim"]["advance_blocked_reason"] == "no_safe_route"
     assert state["sim"]["user"]["node"] == "C3"
+
+
+def test_invalid_event_is_rejected_without_changing_context(sim_client):
+    response = sim_client.post(
+        "/api/event",
+        json={"topic": "sensors/door/INCONNU", "payload": {"blocked": True}},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"] == "validation_error"
+    state = sim_client.get("/api/state")
+    assert state.status_code == 200
+    assert state.json()["sim"]["blocked"] == []
+
+
+@pytest.mark.parametrize(
+    "topic,payload",
+    [
+        ("sensors/counter/EXIT_A", {"load": 1.5}),
+        ("device/u1/battery", {"level": 101}),
+        ("user/u1/profile", {"mobility": "unknown"}),
+        ("sensors/smoke/C3", {"smoke": "yes", "temp": 80}),
+    ],
+)
+def test_invalid_event_payload_is_rejected(sim_client, topic, payload):
+    response = sim_client.post("/api/event", json={"topic": topic, "payload": payload})
+
+    assert response.status_code == 422
+    assert response.json()["error"] == "validation_error"
+    assert sim_client.get("/api/state").status_code == 200
+
+
+def test_unknown_event_topic_is_rejected(sim_client):
+    response = sim_client.post(
+        "/api/event",
+        json={"topic": "sensors/unknown/C3", "payload": {"active": True}},
+    )
+
+    assert response.status_code == 422
+
+
+def test_context_endpoint_exposes_dimensions_and_event_timestamps(sim_client):
+    initial = sim_client.get("/api/context")
+    assert initial.status_code == 200
+    assert set(initial.json()["dimensions"]) == {"user", "platform", "environment"}
+    assert initial.json()["dimensions"]["user"]["position"]["confidence"] == 0.9
+
+    sim_client.post(
+        "/api/event",
+        json={"topic": "device/u1/battery", "payload": {"level": 12}},
+    )
+    context = sim_client.get("/api/context").json()
+    battery = context["dimensions"]["platform"]["battery"]
+    assert battery["value"] == 12
+    assert battery["updated_at"] is not None
+    assert context["history"][-1]["topic"] == "device/u1/battery"
+
+
+def test_scenarios_are_loaded_from_json_and_replay_through_validated_events(sim_client):
+    scenarios = sim_client.get("/api/scenarios")
+    assert scenarios.status_code == 200
+    assert [scenario["id"] for scenario in scenarios.json()] == [
+        "s1", "s2", "s3", "s4", "s5", "s6",
+    ]
+
+    state = sim_client.post(
+        "/api/sim/scenarios/s2/replay",
+        json={"delay_ms": 0},
+    )
+    assert state.status_code == 200
+    assert state.json()["sim"]["user"]["node"] == "B2"
+    assert state.json()["sim"]["route"]["path"] == ["B2", "R2"]
+
+
+@pytest.mark.parametrize(
+    "scenario_id,expected_status,expected_target",
+    [
+        ("s1", "evacuation", "EXIT_B"),
+        ("s2", "evacuation", "R2"),
+        ("s3", "evacuation", "EXIT_B"),
+        ("s4", "evacuation", "not_EXIT_C"),
+        ("s5", "evacuation", "R3"),
+        ("s6", "no_route", None),
+    ],
+)
+def test_each_json_scenario_replays_to_its_expected_outcome(
+    sim_client, scenario_id, expected_status, expected_target
+):
+    response = sim_client.post(
+        f"/api/sim/scenarios/{scenario_id}/replay",
+        json={"delay_ms": 0},
+    )
+
+    assert response.status_code == 200
+    simulation = response.json()["sim"]
+    assert simulation["status"] == expected_status
+    if expected_target == "not_EXIT_C":
+        assert simulation["route"]["target"] != "EXIT_C"
+    elif expected_target is not None:
+        assert simulation["route"]["target"] == expected_target
+
+
+def test_scenario_replay_rejects_unknown_scenario(sim_client):
+    response = sim_client.post(
+        "/api/sim/scenarios/s7/replay",
+        json={"delay_ms": 0},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"] == "http_error"
+
+
+def test_optional_detailed_guidance_requires_acceptance_and_can_be_cancelled(sim_client):
+    proposed = sim_client.post(
+        "/api/event",
+        json={"topic": "user/u1/profile", "payload": {"familiar": False}},
+    )
+    assert proposed.json()["phone"]["adaptation"]["status"] == "pending"
+    assert proposed.json()["phone"]["ui"]["detail"] == "short"
+
+    accepted = sim_client.post("/api/adaptation", json={"action": "accept"})
+    assert accepted.status_code == 200
+    assert accepted.json()["phone"]["adaptation"]["status"] == "accepted"
+    assert accepted.json()["phone"]["ui"]["detail"] == "detailed"
+
+    alarm = sim_client.post(
+        "/api/event",
+        json={"topic": "alarm/fire", "payload": {"active": True}},
+    ).json()
+    assert alarm["phone"]["route"]["steps"][-1]["text"].startswith("Suivez les panneaux")
+
+    cancelled = sim_client.post("/api/adaptation", json={"action": "cancel"})
+    assert cancelled.status_code == 200
+    assert cancelled.json()["phone"]["adaptation"]["status"] == "cancelled"
+    assert cancelled.json()["phone"]["ui"]["detail"] == "short"
+
+
+def test_optional_guidance_can_be_refused_and_invalid_transition_is_reported(sim_client):
+    sim_client.post(
+        "/api/event",
+        json={"topic": "user/u1/profile", "payload": {"familiar": False}},
+    )
+    refused = sim_client.post("/api/adaptation", json={"action": "refuse"})
+    assert refused.status_code == 200
+    assert refused.json()["phone"]["adaptation"]["status"] == "refused"
+
+    invalid_transition = sim_client.post(
+        "/api/adaptation",
+        json={"action": "cancel"},
+    )
+    assert invalid_transition.status_code == 409
+    assert invalid_transition.json()["error"] == "http_error"
+
+
+def test_ble_wifi_position_conflict_requests_confirmation_without_false_certainty(sim_client):
+    sim_client.post(
+        "/api/event",
+        json={"topic": "alarm/fire", "payload": {"active": True}},
+    )
+    sim_client.post(
+        "/api/event",
+        json={
+            "topic": "user/u1/position",
+            "payload": {"beacon": "BLE-C3", "rssi": -60},
+        },
+    )
+    state = sim_client.post(
+        "/api/event",
+        json={
+            "topic": "user/u1/position/wifi",
+            "payload": {"node": "A2", "confidence": 0.8},
+        },
+    ).json()
+
+    assert state["truth"]["position"]["certain"] is False
+    assert state["truth"]["ui"]["needs_confirm_position"] is True
+    assert state["truth"]["position"]["confidence"] < 0.5
+    assert state["truth"]["route"]["uncertain"] is True
+    assert any("BLE et Wi-Fi se contredisent" in message["text"]
+               for message in state["truth"]["messages"])
+    context_position = sim_client.get("/api/context").json()["dimensions"]["user"]["position"]
+    assert context_position["conflict"] is True
+    assert context_position["source"] == "conflict"
+
+    confirmed = sim_client.post(
+        "/api/event",
+        json={"topic": "user/u1/confirm", "payload": {"node": "B2"}},
+    ).json()
+    assert confirmed["truth"]["position"]["node"] == "B2"
+    assert confirmed["truth"]["position"]["certain"] is True
+
+
+def test_matching_ble_wifi_positions_keep_confidence_and_unknown_wifi_node_is_rejected(sim_client):
+    sim_client.post(
+        "/api/event",
+        json={
+            "topic": "user/u1/position",
+            "payload": {"beacon": "BLE-C3", "rssi": -60},
+        },
+    )
+    matching = sim_client.post(
+        "/api/event",
+        json={
+            "topic": "user/u1/position/wifi",
+            "payload": {"node": "C3", "confidence": 0.8},
+        },
+    ).json()
+    assert matching["truth"]["position"]["certain"] is True
+    assert matching["truth"]["position"]["confidence"] == 0.9
+
+    invalid = sim_client.post(
+        "/api/event",
+        json={
+            "topic": "user/u1/position/wifi",
+            "payload": {"node": "UNKNOWN", "confidence": 0.8},
+        },
+    )
+    assert invalid.status_code == 422
+    assert sim_client.get("/api/context").json()["dimensions"]["user"]["position"]["node"] == "C3"
+
+
+def test_temperature_threshold_avoids_false_alarm_but_detects_missing_smoke_flag(sim_client):
+    at_threshold = sim_client.post(
+        "/api/event",
+        json={
+            "topic": "sensors/smoke/C3",
+            "payload": {"smoke": False, "temp": 60},
+        },
+    ).json()
+    assert at_threshold["truth"]["status"] == "normal"
+    assert "C3" not in at_threshold["truth"]["hazards"]
+
+    over_threshold = sim_client.post(
+        "/api/event",
+        json={
+            "topic": "sensors/smoke/C3",
+            "payload": {"smoke": False, "temp": 61},
+        },
+    ).json()
+    assert over_threshold["truth"]["status"] == "evacuation"
+    assert "C3" in over_threshold["truth"]["hazards"]
 
 
 def test_uncertain_pmr_guidance_does_not_send_user_down_stairs(env):

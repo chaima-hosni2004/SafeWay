@@ -1,7 +1,6 @@
 /* Simulateur : publie des messages « capteurs » sur le bus et affiche l'état du système. */
 let B = null, S = null, autoButton = null, autoTimer = null, autoRunning = false, autoBusy = false;
 const $ = id => document.getElementById(id);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function mk(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
@@ -56,6 +55,12 @@ async function init() {
   const user = $('ctlUser');
   const posSel = select(allOpts, 'C3');
   posSel.id = 'posSel';
+  const wifiPosSel = select(allOpts, 'C3');
+  const wifiConfidence = mk('input', {type: 'range', min: 0, max: 100, value: 80});
+  const wifiConfidenceOut = mk('output', {textContent: '80 %'});
+  wifiConfidence.oninput = () => {
+    wifiConfidenceOut.textContent = wifiConfidence.value + ' %';
+  };
   const mob = select([['valide', 'Valide'], ['pmr', 'Mobilité réduite (fauteuil)']]);
   const lang = select([['fr', 'Français'], ['en', 'English']]);
   const fam = mk('input', {type: 'checkbox', checked: true});
@@ -85,6 +90,12 @@ async function init() {
   user.append(
     ...ctl('Position réelle', posSel, btn('Déplacer', 'green', () => API.post('/api/sim/move', {node: posSel.value}))),
     ...ctl('Suivre l’itinéraire', stepButton, autoButton),
+    ...ctl('Position Wi-Fi (test)', wifiPosSel,
+      btn('Publier', '', () => ev('user/u1/position/wifi', {
+        node: wifiPosSel.value,
+        confidence: +wifiConfidence.value / 100,
+      })),
+      wifiConfidence, wifiConfidenceOut),
     mk('hr', {className: 'sep'}),
     ...ctl('Mobilité', mob), ...ctl('Langue', lang), ...ctl('Connaît le bâtiment', fam),
     mk('hr', {className: 'sep'}),
@@ -96,34 +107,32 @@ async function init() {
     stopAutomatic();
     return API.post('/api/sim/reset').then(() => { posSel.value = 'C3'; });
   };
-  const run = async steps => { await reset(); await sleep(300); for (const s of steps) { await s(); await sleep(700); } };
   const scn = $('scn');
+  const replay = async scenario => {
+    stopAutomatic();
+    showAdvanceNotice('Lecture du scénario…');
+    try {
+      const state = await API.post(
+        `/api/sim/scenarios/${scenario.id}/replay`,
+        {delay_ms: 350},
+      );
+      posSel.value = state.sim.user.node;
+      render(state);
+      showAdvanceNotice(`Scénario terminé : ${scenario.label}`);
+    } catch (error) {
+      showAdvanceNotice('Impossible de lire le scénario.');
+      console.error('Échec de la lecture du scénario.', error);
+    }
+  };
+  const scenarios = await API.get('/api/scenarios');
   scn.append(
     btn('Réinitialiser', '', reset),
-    btn('S1 · Fumée dans l’escalier C', 'red', () => run([() => ev('alarm/fire', {active: true}), () => ev('sensors/smoke/SC2', {smoke: true, temp: 75})])),
-    btn('S2 · Personne en fauteuil', 'red', () => run([
-      () => { posSel.value = 'B2'; return API.post('/api/sim/move', {node: 'B2'}); },
-      () => ev('user/u1/profile', {mobility: 'pmr'}), () => ev('alarm/fire', {active: true})])),
-    btn('S3 · Mode dégradé', 'red', () => run([
-      () => ev('alarm/fire', {active: true}), () => ev('sensors/beacon/status', {ok: false}),
-      () => ev('device/u1/network', {up: false}),
-      () => ev('sensors/smoke/SC2', {smoke: true, temp: 75}),
-      () => ev('sensors/smoke/C3', {smoke: true, temp: 80})])),
-    btn('S4 · Sortie saturée', 'red', () => run([
-      () => ev('alarm/fire', {active: true}), () => ev('sensors/counter/EXIT_C', {load: 0.92})])),
-    btn('S5 · Sorties inaccessibles → refuge', 'red', () => run([
-      () => ev('alarm/fire', {active: true}),
-      () => ev('sensors/smoke/C3', {smoke: true, temp: 80}),
-      () => ev('sensors/smoke/SC2', {smoke: true, temp: 80}),
-      () => ev('sensors/door/B1', {blocked: true}),
-      () => ev('sensors/door/B2', {blocked: true}),
-      () => ev('sensors/door/SB0', {blocked: true})])),
-    btn('S6 · Aucun passage sûr', 'red', () => run([
-      () => ev('alarm/fire', {active: true}),
-      () => ev('sensors/smoke/C3', {smoke: true, temp: 80}),
-      () => ev('sensors/smoke/SC2', {smoke: true, temp: 80}),
-      () => ev('sensors/door/B3', {blocked: true}),
-      () => ev('sensors/door/SC3', {blocked: true})])));
+    ...scenarios.map(scenario => btn(
+      scenario.label,
+      'red',
+      () => replay(scenario),
+    )),
+  );
 
   connect(render, ok => { const c = $('chipWs'); c.textContent = ok ? 'serveur connecté' : 'serveur injoignable'; c.className = 'chip ' + (ok ? 'green' : 'red'); });
 }

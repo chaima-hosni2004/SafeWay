@@ -1,7 +1,7 @@
 """Calcul d'itinéraire : Dijkstra sur le graphe filtré par le moteur de règles."""
 import heapq
-from .building import ADJ, NODES, label, floor_name
-from .i18n import t
+from ..domain.building import ADJ, NODES, label, floor_name
+from ..infrastructure.i18n import t
 
 
 def shortest_path(start, targets, excluded=frozenset(), penalties=None, no_stairs=False):

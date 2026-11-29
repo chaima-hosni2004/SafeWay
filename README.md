@@ -1,4 +1,4 @@
-# SafeWay — Guidage d'évacuation intelligent — bâtiment intelligent (sujet 20)
+# SafeWay — Guidage d'évacuation intelligent — bâtiment intelligent
 
 SafeWay accompagne les occupants vers une sortie ou une zone refuge en adaptant les consignes
 à la situation du bâtiment, à la position estimée et au profil de mobilité.
@@ -22,21 +22,35 @@ Les pages occupant et supervision sont liées dans leur navigation. L’outil de
 de l’application et sert uniquement à générer des événements de test ; il reste accessible pour les essais
 à http://localhost:8000/simulator.
 
-## Architecture (correspond au TD 3)
+## Architecture en couches
 
-| Couche | Fichier | Rôle |
+| Couche | Emplacement | Responsabilité |
 |---|---|---|
-| Sources de contexte simulées | `static/simulator.js` | Publient des messages sur des topics de type MQTT (`sensors/smoke/SC2`...) |
-| Bus d'événements | `app/bus.py` | Équivalent d'un broker MQTT sur le serveur edge (jokers `+` et `#`) |
-| Base de contexte | `app/world.py` | `ContextManager` : met à jour l'état courant, qualité du contexte (RSSI → confiance) |
-| Raisonnement | `app/rules.py` | Moteur de règles ECA (R0 à R10), hystérésis, vue adaptée |
-| Routage | `app/routing.py`, `app/building.py` | Graphe du bâtiment, Dijkstra, consignes pas à pas |
-| Notification | `app/main.py` | API REST + WebSocket : pousse l'état à toutes les IHM |
-| IHM occupant | `static/occupant.*` | Profil, plan, consigne, voix, vibration, contraste, hors-ligne, FR/EN |
-| IHM de supervision | `static/supervision.*` | État du bâtiment, journal et besoins d’assistance |
+| Composition de l’application | `app/main.py` | Crée l’application, branche les services, routes et middleware |
+| API et validation | `app/api/routes/`, `app/api/schemas.py` | Routes REST/WebSocket et validation des événements avant publication |
+| Middleware | `app/middleware/` | Réponses d’erreur JSON cohérentes et journal des requêtes HTTP |
+| Services | `app/services/` | Gestion du contexte, moteur ECA, routage, simulation, notifications et vue téléphone |
+| Domaine | `app/domain/` | État du monde et graphe du bâtiment, sans dépendance vers l’API |
+| Infrastructure | `app/infrastructure/` | Bus d’événements en mémoire et textes FR/EN |
+| IHM | `frontend/pages/`, `frontend/js/`, `frontend/css/` | Pages occupant, supervision, simulateur et composants partagés |
 
 Cycle d'adaptation (CADA) : collecte (capteurs → bus) → analyse (mémoire d'hystérésis, conditions) →
 décision (règles de planification + routage) → action (règles de présentation → vue de l'IHM).
+
+`GET /api/context` expose le contexte courant séparé en dimensions utilisateur, plateforme et environnement,
+avec l’horodatage des événements reçus et un historique borné. Les positions Wi-Fi simulées sont comparées
+aux positions BLE : en cas de contradiction, la confiance baisse et l’application demande une confirmation
+au lieu de guider depuis une position incertaine. Les événements envoyés à `POST /api/event` sont validés
+par topic et par schéma avant toute modification du contexte ; une entrée invalide répond en HTTP 422 sans
+modifier l’état.
+
+Les scénarios de démonstration sont stockés dans `data/scenarios/` au format JSON. Le simulateur les
+charge via `GET /api/scenarios` et peut les rejouer avec `POST /api/sim/scenarios/{id}/replay` ; tous
+les événements sont validés avant le reset et la lecture, sans dépendance à un service externe.
+
+L’adaptation facultative « consignes détaillées » est proposée aux visiteurs ; elle peut être acceptée,
+refusée ou annulée. Les adaptations liées à la sécurité (dangers, itinéraire, PMR, position incertaine)
+restent automatiques et ne peuvent pas être refusées par ce mécanisme.
 
 ## Règles ECA
 

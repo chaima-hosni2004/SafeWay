@@ -1,0 +1,8 @@
+{
+  "label": "S1 · Fumée dans l’escalier C",
+  "description": "L’alarme démarre et l’escalier C est enfumé.",
+  "events": [
+    {"topic": "alarm/fire", "payload": {"active": true}},
+    {"topic": "sensors/smoke/SC2", "payload": {"smoke": true, "temp": 75}}
+  ]
+}

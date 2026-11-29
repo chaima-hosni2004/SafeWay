@@ -1,0 +1,9 @@
+{
+  "label": "S2 · Personne en fauteuil",
+  "description": "Une personne à mobilité réduite évacue depuis l’étage 2.",
+  "events": [
+    {"move_to": "B2"},
+    {"topic": "user/u1/profile", "payload": {"mobility": "pmr"}},
+    {"topic": "alarm/fire", "payload": {"active": true}}
+  ]
+}

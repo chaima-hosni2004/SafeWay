@@ -1,0 +1,12 @@
+{
+  "label": "S5 · Sorties inaccessibles → refuge",
+  "description": "Les passages vers les sorties sont bloqués, le refuge R3 reste accessible.",
+  "events": [
+    {"topic": "alarm/fire", "payload": {"active": true}},
+    {"topic": "sensors/smoke/C3", "payload": {"smoke": true, "temp": 80}},
+    {"topic": "sensors/smoke/SC2", "payload": {"smoke": true, "temp": 80}},
+    {"topic": "sensors/door/B1", "payload": {"blocked": true}},
+    {"topic": "sensors/door/B2", "payload": {"blocked": true}},
+    {"topic": "sensors/door/SB0", "payload": {"blocked": true}}
+  ]
+}

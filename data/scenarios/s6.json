@@ -1,0 +1,11 @@
+{
+  "label": "S6 · Aucun passage sûr",
+  "description": "Les passages restants sont enfumés ou bloqués.",
+  "events": [
+    {"topic": "alarm/fire", "payload": {"active": true}},
+    {"topic": "sensors/smoke/C3", "payload": {"smoke": true, "temp": 80}},
+    {"topic": "sensors/smoke/SC2", "payload": {"smoke": true, "temp": 80}},
+    {"topic": "sensors/door/B3", "payload": {"blocked": true}},
+    {"topic": "sensors/door/SC3", "payload": {"blocked": true}}
+  ]
+}

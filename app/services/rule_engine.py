@@ -6,15 +6,23 @@ Chaîne de traitement (cycle CADA du cours) :
   Décision  -> règles de planification (exclusions, pénalités) puis routage
   Action    -> règles de présentation (contraste, voix, hors-ligne...) -> vue envoyée à l'IHM
 """
-import copy
 import time
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-from .building import NODES, EXITS, REFUGES, label, neighbours
-from .bus import topic_match
-from .i18n import t
-from .routing import shortest_path, steps_for, edge_length
+from ..config import (
+    BATTERY_ECO_ENTER,
+    BATTERY_ECO_LEAVE,
+    EXIT_SATURATION_ENTER,
+    EXIT_SATURATION_LEAVE,
+    POSITION_CONFIDENCE_MIN,
+    SMOKE_TEMPERATURE_C,
+)
+from ..domain.building import NODES, EXITS, REFUGES, label, neighbours
+from ..domain.world import World
+from ..infrastructure.event_bus import topic_match
+from ..infrastructure.i18n import t
+from .routing_service import shortest_path, steps_for, edge_length
 
 LEVEL_ORDER = {"critical": 0, "warning": 1, "info": 2}
 
@@ -51,9 +59,11 @@ class Frame:
         self.route = None
         self.status = "normal"
         self.msgs = []
+        detail = "detailed" if w.adaptation["status"] == "accepted" else "short"
         self.ui = dict(contrast="normal", font_scale=1.0, audio=False, vibration=False, flash=False,
-                       simplified=False, offline=False, eco=False, lang=self.lang, detail="short",
+                       simplified=False, offline=False, eco=False, lang=self.lang, detail=detail,
                        needs_confirm_position=False, generic_guidance=False)
+        self.adaptation = dict(w.adaptation)
 
     def say(self, level, key, rule, **kw):
         self.msgs.append({"level": level, "text": t(self.lang, key, **kw), "rule": rule})
@@ -100,7 +110,8 @@ def r_uncertain_act(f):
     f.uncertain = True
     f.ui["needs_confirm_position"] = True
     f.ui["generic_guidance"] = True
-    f.say("warning", "uncertain", "R5")
+    key = "position_conflict" if f.w.user["position_conflict"] else "uncertain"
+    f.say("warning", key, "R5")
 
 
 # ------------------------------------------------------------------ règles de présentation
@@ -120,7 +131,12 @@ def r_eco_act(f):
 
 
 def r_visitor_act(f):
-    f.ui["detail"] = "detailed"
+    if f.w.adaptation["status"] == "accepted":
+        f.ui["detail"] = "detailed"
+
+
+def r_offline_act(f):
+    f.ui["offline"] = True
 
 
 RULES = [
@@ -128,40 +144,44 @@ RULES = [
          "alarme manuelle active OU au moins une zone enfumée", "afficher l’alerte et passer en mode évacuation",
          "système", "contenu", lambda w: alarm_active(w), r_alarm_act),
     Rule("R1", "Zone dangereuse", 1, ("sensors/smoke/+",),
-         "fumée détectée OU température > 60 °C dans une zone", "retirer la zone du graphe et recalculer l’itinéraire",
+         f"fumée détectée OU température > {SMOKE_TEMPERATURE_C} °C dans une zone",
+         "retirer la zone du graphe et recalculer l’itinéraire",
          "système", "navigation", lambda w: bool(w.smoke), r_danger_act),
     Rule("R2", "Passage bloqué", 1, ("sensors/door/+",),
          "une porte ou un escalier est signalé bloqué", "exclure le passage et recalculer l’itinéraire",
          "système", "navigation", lambda w: bool(w.blocked), r_blocked_act),
     Rule("R3", "Sortie saturée", 1, ("sensors/counter/+",),
-         "densité d’une sortie ≥ 80 % (retour à la normale à ≤ 60 %, hystérésis)",
+         f"densité d’une sortie ≥ {EXIT_SATURATION_ENTER:.0%} (retour à la normale à ≤ {EXIT_SATURATION_LEAVE:.0%}, hystérésis)",
          "pénaliser la sortie et recommander une sortie moins chargée",
          "système", "contenu", lambda w: bool(w.saturated), r_saturation_act, r_saturation_post),
     Rule("R4", "Profil PMR", 1, ("user/+/profile",),
          "mobilité = PMR", "exclure les escaliers, viser la zone refuge et signaler le besoin d'assistance à la supervision",
          "système", "navigation", lambda w: w.user["mobility"] == "pmr", r_pmr_act),
-    Rule("R5", "Position incertaine", 1, ("user/+/position", "sensors/beacon/status", "user/+/confirm"),
-         "confiance de la position < 50 % (balises en panne ou signal faible)",
+    Rule("R5", "Position incertaine", 1, ("user/+/position/#", "sensors/beacon/status", "user/+/confirm"),
+         f"confiance de la position < {POSITION_CONFIDENCE_MIN:.0%} "
+         "(balises en panne, signal faible ou sources contradictoires)",
          "afficher des consignes générales et demander de confirmer la zone",
-         "mixte", "interaction", lambda w: w.user["confidence"] < 0.5, r_uncertain_act),
+         "mixte", "interaction", lambda w: w.user["confidence"] < POSITION_CONFIDENCE_MIN, r_uncertain_act),
     Rule("R6", "Mode silencieux", 2, ("device/+/silent",),
          "mode silencieux activé", "alerter par vibration et flash lumineux",
          "système", "présentation", lambda w: w.user["silent"], r_silent_act),
-    Rule("R7", "Visibilité réduite", 2, ("sensors/smoke/+", "user/+/position"),
+    Rule("R7", "Visibilité réduite", 2, ("sensors/smoke/+", "user/+/position/#"),
          "fumée dans la zone de l’utilisateur ou une zone voisine",
          "contraste élevé, grands caractères, guidage vocal et vibration (règle de sécurité prioritaire sur R6)",
          "système", "présentation", lambda w: any(z in w.smoke for z in [w.user["node"], *neighbours(w.user["node"])]),
          r_lowvis_act),
     Rule("R8", "Économie d’énergie", 2, ("device/+/battery",),
-         "batterie < 15 % (retour à la normale à ≥ 20 %)", "affichage simplifié et sobre",
+         f"batterie < {BATTERY_ECO_ENTER} % (retour à la normale à ≥ {BATTERY_ECO_LEAVE} %)",
+         "affichage simplifié et sobre",
          "système", "présentation", lambda w: w.eco, r_eco_act),
     Rule("R9", "Visiteur non familier", 2, ("user/+/profile",),
-         "l’utilisateur ne connaît pas le bâtiment", "ajouter des repères visuels aux consignes",
+         "l’utilisateur ne connaît pas le bâtiment",
+         "proposer des consignes détaillées, activées après acceptation",
          "système", "contenu", lambda w: not w.user["familiar"], r_visitor_act),
     Rule("R10", "Mode hors-ligne", 2, ("device/+/network",),
          "le téléphone n’a plus de connexion au serveur edge",
          "afficher la dernière information connue, le plan en cache et un bandeau explicite",
-         "système", "présentation", lambda w: not w.network_up, lambda f: None),
+         "système", "présentation", lambda w: not w.network_up, r_offline_act),
 ]
 
 
@@ -174,14 +194,14 @@ def rules_public():
 def update_memory(w):
     """Hystérésis : deux seuils distincts pour entrer et sortir d'un mode (évite le flickering)."""
     for ex, load in w.exit_load.items():
-        if load >= 0.80:
+        if load >= EXIT_SATURATION_ENTER:
             w.saturated.add(ex)
-        elif load <= 0.60:
+        elif load <= EXIT_SATURATION_LEAVE:
             w.saturated.discard(ex)
     b = w.user["battery"]
-    if b < 15:
+    if b < BATTERY_ECO_ENTER:
         w.eco = True
-    elif b >= 20:
+    elif b >= BATTERY_ECO_LEAVE:
         w.eco = False
     w.assistance_required = w.user["mobility"] == "pmr" and alarm_active(w)
 
@@ -225,7 +245,7 @@ def compute_route(f):
     f.route = {"path": path, "target": path[-1], "distance": dist, "steps": []}
 
 
-def evaluate(w, topic: Optional[str] = None, payload: Optional[dict] = None) -> dict:
+def evaluate(w: World, topic: Optional[str] = None, payload: Optional[dict] = None) -> dict:
     """Évalue toutes les règles sur l'état courant et retourne la vue « vérité terrain »."""
     update_memory(w)
     f = Frame(w)
@@ -279,48 +299,8 @@ def evaluate(w, topic: Optional[str] = None, payload: Optional[dict] = None) -> 
         "assistance_required": w.assistance_required, "stale": False, "stale_seconds": 0,
         "speech": next_text or t(f.lang, "audio_alarm") if alarm_active(w) else None,
         "safe_confirmed": w.user["safe_confirmed"],
+        "adaptation": f.adaptation,
     }
     if topic:
         w.log.append({"t": time.time(), "topic": topic, "payload": payload or {}, "rules": triggered})
     return view
-
-
-def phone_view(w, truth: dict) -> dict:
-    """Ce que le smartphone affiche réellement : identique à la vérité tant que le réseau fonctionne,
-    sinon dernière information connue + plan en cache (mode dégradé)."""
-    if w.network_up or w.last_online is None:
-        w.last_online = copy.deepcopy(truth)
-        return truth
-    v = copy.deepcopy(w.last_online)
-    lang = v["lang"]
-    secs = int(time.time() - (w.offline_since or time.time()))
-    v.update(stale=True, stale_seconds=secs)
-    v["ui"]["offline"] = True
-    node = w.user["perceived"]
-    v["position"].update(node=node, label=label(node, lang), floor=NODES[node]["floor"])
-    r = v["route"]
-    v["position"]["confidence"] = w.user["confidence"]
-    extra = []
-    route_matches_position = bool(
-        r and node in r["path"] and not r.get("uncertain") and w.user["confidence"] >= 0.5
-    )
-    if route_matches_position:
-        r["path"] = r["path"][r["path"].index(node):]
-        r["steps"] = steps_for(r["path"], lang, v["ui"]["detail"] == "detailed")
-    else:
-        v["ui"]["generic_guidance"] = True
-        if r:
-            r["uncertain"] = True
-            if w.user["confidence"] < 0.5:
-                guidance_key = "generic_pmr" if w.user["mobility"] == "pmr" else "generic"
-            else:
-                guidance_key = "offline_route_missing"
-                extra.append({"level": "warning", "text": t(lang, guidance_key), "rule": "R10"})
-            r["steps"] = [{"node": None, "icon": "sign", "text": t(lang, guidance_key), "meters": 0}]
-
-    if w.user["confidence"] < 0.5:
-        v["position"]["certain"] = False
-        v["ui"].update(needs_confirm_position=True, generic_guidance=True)
-        extra.insert(0, {"level": "warning", "text": t(lang, "uncertain"), "rule": "R5"})
-    v["messages"] = [{"level": "warning", "text": t(lang, "offline", s=secs), "rule": "R10"}] + extra + v["messages"]
-    return v

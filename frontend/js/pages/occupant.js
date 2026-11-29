@@ -12,6 +12,11 @@ const T = {
     safeBtn: 'Je suis en sécurité', safeDone: 'Présence confirmée', why: 'Pourquoi cet affichage ?',
     profileTitle: 'Mon profil d’évacuation',
     profileHelp: 'Ces informations permettent d’adapter les consignes à vos besoins.',
+    adaptationOffer: 'Vous ne connaissez pas ce bâtiment. Préférez-vous des consignes détaillées ?',
+    adaptationAccepted: 'Les consignes détaillées sont activées.',
+    adaptationAccept: 'Accepter',
+    adaptationRefuse: 'Refuser',
+    adaptationCancel: 'Annuler cette adaptation',
     mobility: 'Mobilité', canUseStairs: 'Je peux utiliser les escaliers',
     cannotUseStairs: 'Je ne peux pas utiliser les escaliers', familiar: 'Je connais ce bâtiment',
     lost: 'Connexion à l’application perdue. Nouvelle tentative…', rule: 'règle'},
@@ -27,6 +32,11 @@ const T = {
     safeBtn: 'I am safe', safeDone: 'Presence confirmed', why: 'Why is the display like this?',
     profileTitle: 'My evacuation profile',
     profileHelp: 'This information helps tailor guidance to your needs.',
+    adaptationOffer: 'You are unfamiliar with this building. Would you prefer detailed guidance?',
+    adaptationAccepted: 'Detailed guidance is enabled.',
+    adaptationAccept: 'Accept',
+    adaptationRefuse: 'Decline',
+    adaptationCancel: 'Undo this adaptation',
     mobility: 'Mobility', canUseStairs: 'I can use stairs',
     cannotUseStairs: 'I cannot use stairs', familiar: 'I know this building',
     lost: 'Connection to the app lost. Retrying…', rule: 'rule'},
@@ -53,6 +63,21 @@ $('familiarCheck').onchange = updateProfile;
 $('zoneSel').onchange = () => { $('confirmBtn').disabled = !$('zoneSel').value; };
 $('confirmBtn').onclick = () => API.event('user/u1/confirm', {node: $('zoneSel').value});
 $('safeBtn').onclick = () => API.event('user/u1/safe', {});
+$('adaptationAccept').onclick = () => submitAdaptation('accept');
+$('adaptationRefuse').onclick = () => submitAdaptation('refuse');
+$('adaptationCancel').onclick = () => submitAdaptation('cancel');
+
+async function submitAdaptation(action) {
+  try {
+    await API.post('/api/adaptation', {action});
+  } catch (error) {
+    console.error('Impossible de modifier cette adaptation.', error);
+    const banner = $('banner');
+    banner.hidden = false;
+    banner.classList.add('err');
+    banner.textContent = error.message;
+  }
+}
 
 function updateProfile() {
   API.event('user/u1/profile', {
@@ -93,6 +118,21 @@ function render(v) {
   $('familiarLabel').textContent = L.familiar;
   $('mobilitySelect').value = v.profile.mobility;
   $('familiarCheck').checked = v.profile.familiar;
+  const adaptation = v.adaptation;
+  const offer = $('adaptationOffer');
+  offer.hidden = v.stale || !adaptation
+    || !['pending', 'accepted'].includes(adaptation.status);
+  if (!offer.hidden) {
+    $('adaptationOfferText').textContent = adaptation.status === 'pending'
+      ? L.adaptationOffer
+      : L.adaptationAccepted;
+    $('adaptationAccept').textContent = L.adaptationAccept;
+    $('adaptationRefuse').textContent = L.adaptationRefuse;
+    $('adaptationAccept').hidden = adaptation.status !== 'pending';
+    $('adaptationRefuse').hidden = adaptation.status !== 'pending';
+    $('adaptationCancel').textContent = L.adaptationCancel;
+    $('adaptationCancel').hidden = adaptation.status !== 'accepted';
+  }
   const banner = $('banner');
   if (v.stale) { banner.hidden = false; banner.textContent = v.messages[0].text; }
   else banner.hidden = true;

@@ -4,7 +4,7 @@ Nœuds : zones (A, B, C par étage), escaliers (SB, SC), zones refuge (R) et sor
 Arêtes : longueur en mètres et type (corridor, link, stair, exit).
 Les coordonnées (x, y) servent uniquement au dessin schématique de l'IHM.
 """
-from .i18n import t
+from ..infrastructure.i18n import t
 
 FLOORS = [0, 1, 2, 3]
 BAND = 160  # hauteur du dessin d'un étage

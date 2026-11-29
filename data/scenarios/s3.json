@@ -1,0 +1,11 @@
+{
+  "label": "S3 · Mode dégradé",
+  "description": "Balises indisponibles, réseau coupé et fumée autour de l’occupant.",
+  "events": [
+    {"topic": "alarm/fire", "payload": {"active": true}},
+    {"topic": "sensors/beacon/status", "payload": {"ok": false}},
+    {"topic": "device/u1/network", "payload": {"up": false}},
+    {"topic": "sensors/smoke/SC2", "payload": {"smoke": true, "temp": 75}},
+    {"topic": "sensors/smoke/C3", "payload": {"smoke": true, "temp": 80}}
+  ]
+}

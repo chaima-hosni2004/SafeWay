@@ -1,0 +1,8 @@
+{
+  "label": "S4 · Sortie saturée",
+  "description": "La sortie C dépasse le seuil de saturation.",
+  "events": [
+    {"topic": "alarm/fire", "payload": {"active": true}},
+    {"topic": "sensors/counter/EXIT_C", "payload": {"load": 0.92}}
+  ]
+}

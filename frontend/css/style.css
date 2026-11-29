@@ -17,6 +17,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--paper); color: var(--ink); line-height: 1.45; }
 button, select, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
