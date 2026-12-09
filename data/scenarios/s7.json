@@ -1,0 +1,15 @@
+{
+  "label": "S7 · Chronologie complète (9 états)",
+  "description": "Séquence temporelle : alarme, fumée, déplacement, sortie saturée, visibilité réduite, coupure réseau, balises en panne, puis retour à la normale.",
+  "events": [
+    {"topic": "alarm/fire", "payload": {"active": true}},
+    {"topic": "sensors/smoke/SC2", "payload": {"smoke": true, "temp": 75}},
+    {"move_to": "B3"},
+    {"topic": "sensors/counter/EXIT_B", "payload": {"load": 0.92}},
+    {"topic": "sensors/smoke/C3", "payload": {"smoke": true, "temp": 80}},
+    {"topic": "device/u1/network", "payload": {"up": false}},
+    {"topic": "sensors/beacon/status", "payload": {"ok": false}},
+    {"topic": "user/u1/confirm", "payload": {"node": "B3"}},
+    {"topic": "device/u1/network", "payload": {"up": true}}
+  ]
+}

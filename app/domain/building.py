@@ -42,8 +42,8 @@ def build():
 
     by0 = _band_y(0)
     node("EXIT_A", "exit", 0, 40, by0 + 45, 60, 44)
-    node("EXIT_B", "exit", 0, 430, by0 + 120, 60, 30)
-    node("EXIT_C", "exit", 0, 560, by0 + 120, 60, 30)
+    node("EXIT_B", "exit", 0, 300, by0 + 118, 60, 30)
+    node("EXIT_C", "exit", 0, 500, by0 + 118, 60, 30)
     edge("A0", "EXIT_A", 8, "exit")
     edge("B0", "EXIT_B", 10, "exit")
     edge("C0", "EXIT_C", 8, "exit")

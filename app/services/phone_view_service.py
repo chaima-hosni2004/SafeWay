@@ -62,11 +62,12 @@ def phone_view(world: World, truth: dict) -> dict:
     if world.user["confidence"] < POSITION_CONFIDENCE_MIN:
         view["position"]["certain"] = False
         view["ui"].update(needs_confirm_position=True, generic_guidance=True)
-        extra_messages.insert(0, {
-            "level": "warning",
-            "text": t(lang, "uncertain"),
-            "rule": "R5",
-        })
+        if not any(message["rule"] == "R5" for message in view["messages"]):
+            extra_messages.insert(0, {
+                "level": "warning",
+                "text": t(lang, "uncertain"),
+                "rule": "R5",
+            })
     view["messages"] = [
         {
             "level": "warning",

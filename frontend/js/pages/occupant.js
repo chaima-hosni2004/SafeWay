@@ -91,7 +91,13 @@ function alertUser(v) {
   if (sig === lastSig) return;
   lastSig = sig;
   if (v.status === 'normal') return;
-  if (v.ui.vibration && navigator.vibrate) navigator.vibrate([250, 120, 250]);
+  if (v.ui.vibration && navigator.vibrate) {
+    try {
+      navigator.vibrate([250, 120, 250]);
+    } catch {
+      // Vibration is an optional enhancement and must not interrupt other alerts.
+    }
+  }
   if (v.ui.flash) { document.body.classList.add('flash'); setTimeout(() => document.body.classList.remove('flash'), 1500); }
   if (v.ui.audio && 'speechSynthesis' in window && v.speech) {
     speechSynthesis.cancel();

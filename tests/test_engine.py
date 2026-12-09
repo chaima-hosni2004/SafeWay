@@ -52,6 +52,15 @@ def test_t1_alarm_gives_default_route_by_stair_C(env):
     assert truth["route"]["path"][-1] == "EXIT_C" and "SC3" in truth["route"]["path"]
 
 
+@pytest.mark.parametrize(("exit_id", "stair_id"), [("EXIT_B", "SB0"), ("EXIT_C", "SC0")])
+def test_ground_floor_exits_do_not_overlap_stairs(exit_id, stair_id):
+    exit_node, stair = NODES[exit_id], NODES[stair_id]
+    assert (
+        abs(exit_node["x"] - stair["x"]) >= (exit_node["w"] + stair["w"]) / 2
+        or abs(exit_node["y"] - stair["y"]) >= (exit_node["h"] + stair["h"]) / 2
+    )
+
+
 @pytest.mark.parametrize("start", [node_id for node_id, node in NODES.items() if node["kind"] != "exit"])
 def test_every_non_exit_node_has_a_baseline_exit_route(env, start):
     w, _ = env
@@ -260,6 +269,7 @@ def test_offline_and_beacons_down_phone_shows_generic_guidance(env):
     assert phone["stale"] and phone["route"]["uncertain"]
     assert phone["ui"]["needs_confirm_position"]
     assert "passage enfumé ou bloqué" in phone["route"]["steps"][0]["text"].lower()
+    assert sum(message["rule"] == "R5" for message in phone["messages"]) == 1
 
 
 def test_simulator_uses_actual_position_and_never_advances_through_smoke(sim_client):
