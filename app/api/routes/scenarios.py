@@ -12,7 +12,7 @@ from ..schemas import ScenarioDefinition, ScenarioReplayRequest
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-SCENARIO_ID = re.compile(r"s[1-6]\Z")
+SCENARIO_ID = re.compile(r"s[1-7]\Z")
 
 
 def _read_scenario(scenario_id: str) -> ScenarioDefinition:
@@ -42,7 +42,7 @@ def list_scenarios():
             "description": scenario.description,
             "events": len(scenario.events),
         }
-        for scenario_id in ("s1", "s2", "s3", "s4", "s5", "s6")
+        for scenario_id in ("s1", "s2", "s3", "s4", "s5", "s6", "s7")
         if (scenario := _read_scenario(scenario_id))
     ]
 

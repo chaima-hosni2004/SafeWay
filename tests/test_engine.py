@@ -379,7 +379,7 @@ def test_scenarios_are_loaded_from_json_and_replay_through_validated_events(sim_
     scenarios = sim_client.get("/api/scenarios")
     assert scenarios.status_code == 200
     assert [scenario["id"] for scenario in scenarios.json()] == [
-        "s1", "s2", "s3", "s4", "s5", "s6",
+        "s1", "s2", "s3", "s4", "s5", "s6", "s7",
     ]
 
     state = sim_client.post(
@@ -421,12 +421,27 @@ def test_each_json_scenario_replays_to_its_expected_outcome(
 
 def test_scenario_replay_rejects_unknown_scenario(sim_client):
     response = sim_client.post(
-        "/api/sim/scenarios/s7/replay",
+        "/api/sim/scenarios/s8/replay",
         json={"delay_ms": 0},
     )
 
     assert response.status_code == 404
     assert response.json()["error"] == "http_error"
+
+
+def test_s7_replays_chronology_and_restores_network(sim_client):
+    response = sim_client.post(
+        "/api/sim/scenarios/s7/replay",
+        json={"delay_ms": 0},
+    )
+
+    assert response.status_code == 200
+    simulation = response.json()["sim"]
+    assert simulation["user"]["node"] == "B3"
+    assert simulation["smoke"] == {"SC2": 75, "C3": 80}
+    assert simulation["exit_load"]["EXIT_B"] == 0.92
+    assert simulation["beacons_ok"] is False
+    assert simulation["network_up"] is True
 
 
 def test_optional_detailed_guidance_requires_acceptance_and_can_be_cancelled(sim_client):

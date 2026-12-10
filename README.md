@@ -44,9 +44,12 @@ au lieu de guider depuis une position incertaine. Les événements envoyés à `
 par topic et par schéma avant toute modification du contexte ; une entrée invalide répond en HTTP 422 sans
 modifier l’état.
 
-Les scénarios de démonstration sont stockés dans `data/scenarios/` au format JSON. Le simulateur les
-charge via `GET /api/scenarios` et peut les rejouer avec `POST /api/sim/scenarios/{id}/replay` ; tous
-les événements sont validés avant le reset et la lecture, sans dépendance à un service externe.
+Les scénarios de démonstration sont stockés dans `data/scenarios/` au format JSON : S1 à S6 couvrent
+des situations fonctionnelles distinctes, et S7 propose une chronologie de démonstration en neuf étapes.
+Le simulateur les charge via `GET /api/scenarios` et peut les rejouer avec
+`POST /api/sim/scenarios/{id}/replay` ; tous les événements sont validés avant le reset et la lecture,
+sans dépendance à un service externe. Les tests vérifient les résultats attendus de S1 à S6 et l'état
+final de S7.
 
 L’adaptation facultative « consignes détaillées » est proposée aux visiteurs ; elle peut être acceptée,
 refusée ou annulée. Les adaptations liées à la sécurité (dangers, itinéraire, PMR, position incertaine)
@@ -68,7 +71,8 @@ prioritaire sur le mode silencieux R6), R10 mode hors-ligne (plan en cache).
 5. Activer le profil PMR pendant une alerte : la supervision affiche le besoin d’assistance à coordonner.
 6. **S5** : fumée en C3 et SC2, passages B bloqués → guidage vers le refuge R3 si accessible.
 7. **S6** : C3 enfumé, accès B3 et SC3 bloqués → aucun trajet sûr ; position signalée à la supervision, sans chemin inventé.
-8. Observer l’interface occupant et la supervision pour vérifier les adaptations déclenchées par chaque scénario.
+8. **S7** : rejouer la chronologie complète en neuf étapes et observer les changements successifs de l’interface occupant et de la supervision.
+9. Observer l’interface occupant et la supervision pour vérifier les adaptations déclenchées par chaque scénario.
 
 Dans le simulateur, **Marche automatique** suit uniquement les étapes adjacentes d'un trajet sûr calculé depuis la position réelle. Elle s'arrête à la sortie, au refuge ou si aucun passage sûr n'existe ; elle ne saute jamais au premier point d'un ancien trajet.
 
