@@ -110,11 +110,13 @@ async function init() {
   const scn = $('scn');
   const replay = async scenario => {
     stopAutomatic();
-    showAdvanceNotice('Lecture du scénario…');
+    showAdvanceNotice(scenario.id === 's7'
+      ? 'Lecture de S7 : une étape toutes les 10 secondes…'
+      : 'Lecture du scénario…');
     try {
       const state = await API.post(
         `/api/sim/scenarios/${scenario.id}/replay`,
-        {delay_ms: 350},
+        {delay_ms: scenario.id === 's7' ? 10000 : 350},
       );
       posSel.value = state.sim.user.node;
       render(state);

@@ -1,6 +1,6 @@
 {
-  "label": "S7 · Chronologie complète (9 états)",
-  "description": "Séquence temporelle : alarme, fumée, déplacement, sortie saturée, visibilité réduite, coupure réseau, balises en panne, puis retour à la normale.",
+  "label": "S7 · Chronologie complète (9 étapes)",
+  "description": "Alarme, fumée dans SC2, déplacement en B3, saturation d'EXIT_B, fumée dans C3, coupure réseau, panne des balises, confirmation de B3 et rétablissement du réseau. Les dangers restent actifs à la fin.",
   "events": [
     {"topic": "alarm/fire", "payload": {"active": true}},
     {"topic": "sensors/smoke/SC2", "payload": {"smoke": true, "temp": 75}},

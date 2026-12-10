@@ -168,7 +168,7 @@ class NodeBody(StrictPayload):
 
 
 class ScenarioReplayRequest(StrictPayload):
-    delay_ms: StrictInt = Field(default=350, ge=0, le=2000)
+    delay_ms: StrictInt = Field(default=350, ge=0, le=10000)
 
 
 class AdaptationDecision(StrictPayload):
